@@ -44,4 +44,4 @@ def fetch_repository_readme(owner, repo):
     except (KeyError, TypeError, ValueError, UnicodeDecodeError) as error:
         raise GitHubUnavailableError("GitHub returned an unreadable README.") from error
 
-    return readme[:4000]
+    return readme[:400000]
