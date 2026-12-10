@@ -10,7 +10,7 @@
 - Target User: One individual artist who wants to organize and display their artwork.
 - Main Problem: The artist needs a simple way to upload, organize, and display their work.
 - Main Workflow: Add artwork → Enter information → Generate description → Review and save → Display in gallery.
-- Future Database: One Artworks table with id, title, image, category, medium, year, notes, and description.
+- Future Database: One Artworks table with id, title, image, category, medium, year, optional dimensions, notes, and description.
 - Future AI Feature: One single-turn AI request that generates a short description based on the artwork information and notes.
 
 ## Sprint 1: Frontend
@@ -18,10 +18,10 @@
 ### Requirements
 
 1. The website MUST have a public gallery page and a separate page for the artist to manage their artwork.
-2. The artist MUST be able to select an image and enter the title, medium, year, category, and notes.
+2. The artist MUST be able to select an image and enter the title, medium, year, category, notes, and optional dimensions as a string in inches or centimeters.
 3. The artist MUST be able to generate a sample description and edit it before saving.
 4. The artist MUST be able to add, edit, and delete artwork.
-5. The gallery MUST display the artwork with its image and information.
+5. The gallery MUST display the artwork with its image and information, including dimensions when provided.
 6. Visitors MUST be able to filter artwork by category, such as drawings, oil paintings, and acrylic paintings.
 7. The public gallery MUST NOT display Add, Edit, or Delete buttons.
 8. The website MUST update the displayed artwork when changes are made.
@@ -62,6 +62,8 @@ Sprint 2 will add the backend and database so artwork can be saved permanently.
 
 Sprint 3 will connect the website to an AI API to generate descriptions.
 
+Sprint 4 will add secure, single-artist authentication.
+
 ## Sprint 3: AI Description Generation
 
 ### Requirements
@@ -75,3 +77,15 @@ Sprint 3 will connect the website to an AI API to generate descriptions.
 7. The AI MUST use only the supplied artwork information and MUST NOT invent artwork details. Generation MUST NOT automatically save artwork or expose API credentials.
 8. The API key MUST remain server-side in an ignored `.env` file.
 9. Manual artwork creation and editing MUST remain functional if AI generation fails.
+
+## Sprint 4: Artist Authentication
+
+### Requirements
+
+1. The website MUST provide an artist login page and a logout action using Flask sessions.
+2. The artist password hash and Flask secret key MUST be supplied through environment variables. Authentication MUST fail securely if either is missing or invalid.
+3. The artist dashboard MUST require authentication and MUST NOT be available through an alternate static file URL.
+4. Artwork creation, editing, deletion, and AI description generation MUST require authentication. Unauthorized protected API requests MUST return 401.
+5. Public artwork retrieval and category filtering MUST remain accessible without authentication.
+6. Authenticated state-changing requests MUST include CSRF protection.
+7. The login page MUST display a clear error for an incorrect password. The website MUST NOT provide user registration, multiple accounts, or password recovery.
