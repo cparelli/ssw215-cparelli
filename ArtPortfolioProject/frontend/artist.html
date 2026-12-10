@@ -51,9 +51,15 @@
         <label for="artwork-notes">Notes:</label>
         <textarea id="artwork-notes" rows="4"></textarea>
 
-        <button type="button" id="generate-description">
-          Generate Sample Description
-        </button>
+        <div class="description-assistant">
+          <p id="description-help" class="description-assistant__help">
+            AI uses the artwork details entered above. Review and edit the generated description before saving.
+          </p>
+          <button type="button" id="generate-description" aria-describedby="description-help">
+            Generate Description
+          </button>
+          <p id="description-status" class="description-status" role="status" aria-live="polite"></p>
+        </div>
 
         <label for="artwork-description">Description:</label>
         <textarea id="artwork-description" rows="4"></textarea>

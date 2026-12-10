@@ -198,6 +198,39 @@ textarea {
   resize: vertical;
 }
 
+.description-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-color);
+  border-radius: 3px;
+}
+
+.description-assistant__help {
+  margin: 0;
+  color: #716b66;
+  font-size: 0.9rem;
+}
+
+.description-assistant button {
+  align-self: flex-start;
+  width: auto;
+}
+
+.description-status {
+  min-height: 1.4em;
+  margin: 0;
+  font-family: Arial, sans-serif;
+  font-size: 0.85rem;
+}
+
+.description-status--error {
+  color: #9f3026;
+}
+
 #image-preview {
   max-width: 300px;
   max-height: 300px;

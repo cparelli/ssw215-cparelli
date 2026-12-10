@@ -47,6 +47,7 @@ const notesInput = document.getElementById("artwork-notes");
 const descriptionInput = document.getElementById("artwork-description");
 
 const generateButton = document.getElementById("generate-description");
+const descriptionStatus = document.getElementById("description-status");
 const saveButton = document.getElementById("save-artwork");
 
 let editingArtworkId = null;
@@ -139,26 +140,82 @@ if (imageInput && imagePreview) {
 }
 
 
-/* sample description generator */
+/* AI description generator */
 
 if (generateButton) {
-  generateButton.addEventListener("click", function () {
-    const title = titleInput.value.trim();
-    const medium = mediumInput.value.trim();
-    const notes = notesInput.value.trim();
-
-    if (!title || !medium) {
-      alert("Please enter a title and medium first.");
+  generateButton.addEventListener("click", async function () {
+    if (generateButton.disabled) {
       return;
     }
 
-    let description = `"${title}" is an artwork created using ${medium}.`;
+    const title = titleInput.value.trim();
+    const medium = mediumInput.value.trim();
+    const category = categoryInput.value;
+    const year = yearInput.value.trim();
+    const notes = notesInput.value.trim();
 
-    if (notes !== "") {
-      description += ` ${notes}`;
+    if (!title || !medium || !category || !notes) {
+      descriptionStatus.textContent =
+        "Please enter a title, medium, category, and notes before generating.";
+      descriptionStatus.classList.add("description-status--error");
+      return;
     }
 
-    descriptionInput.value = description;
+    descriptionStatus.textContent = "Generating description...";
+    descriptionStatus.classList.remove("description-status--error");
+    generateButton.disabled = true;
+
+    try {
+      let response;
+
+      try {
+        response = await fetch("/api/artworks/generate-description", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            title: title,
+            medium: medium,
+            category: category,
+            year: year,
+            notes: notes
+          })
+        });
+      } catch (error) {
+        throw new Error("Could not connect to the description service. Please try again.");
+      }
+
+      const responseData = await response.json().catch(function () {
+        return null;
+      });
+
+      if (!response.ok) {
+        const errorMessage = responseData && typeof responseData.error === "string"
+          ? responseData.error
+          : "Could not generate an artwork description.";
+        throw new Error(errorMessage);
+      }
+
+      if (
+        !responseData ||
+        typeof responseData.description !== "string" ||
+        !responseData.description.trim()
+      ) {
+        throw new Error("The description service returned an invalid response.");
+      }
+
+      descriptionInput.value = responseData.description;
+      descriptionStatus.textContent =
+        "Description generated. Review and edit it before saving.";
+    } catch (error) {
+      console.error("Error generating description:", error);
+      descriptionStatus.textContent = error.message ||
+        "Could not generate an artwork description.";
+      descriptionStatus.classList.add("description-status--error");
+    } finally {
+      generateButton.disabled = false;
+    }
   });
 }
 
