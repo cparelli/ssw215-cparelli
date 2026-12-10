@@ -11,7 +11,7 @@
 - Main Problem: The artist needs a simple way to upload, organize, and display their work.
 - Main Workflow: Add artwork → Enter information → Generate description → Review and save → Display in gallery.
 - Future Database: One Artworks table with id, title, image, category, medium, year, notes, and description.
-- Future AI Feature: One AI call that generates a short description based on the artwork information and notes.
+- Future AI Feature: One single-turn AI request that generates a short description based on the artwork information and notes.
 
 ## Sprint 1: Frontend
 
@@ -61,3 +61,17 @@ The website will not include visitor accounts, comments, likes, payments, or dir
 Sprint 2 will add the backend and database so artwork can be saved permanently.
 
 Sprint 3 will connect the website to an AI API to generate descriptions.
+
+## Sprint 3: AI Description Generation
+
+### Requirements
+
+1. The artist MUST be able to generate an artwork description using the title, medium, category, year, and notes.
+2. The website MUST send generation requests to `POST /api/artworks/generate-description`. The backend MUST validate the request and structured AI response using Pydantic.
+3. Each generation MUST use exactly one single-turn AI request. The integration MUST NOT maintain conversation history.
+4. The endpoint MUST return 200 for successful generation, 400 for invalid input, 503 for missing AI configuration, and 502 for AI service failures.
+5. The website MUST display a loading state and prevent duplicate generation requests while a request is in progress.
+6. On success, the website MUST populate the editable description field for the artist to review before saving.
+7. The AI MUST use only the supplied artwork information and MUST NOT invent artwork details. Generation MUST NOT automatically save artwork or expose API credentials.
+8. The API key MUST remain server-side in an ignored `.env` file.
+9. Manual artwork creation and editing MUST remain functional if AI generation fails.
