@@ -10,8 +10,8 @@ My project is an art portfolio website where an artist can display and manage th
 | Endpoint | Method | Request | Success | Error |
 |---|---|---|---|---|
 | `/api/artworks` | GET | None | 200 - Returns all artwork | 500 - Server error |
-| `/api/artworks` | POST | JSON with title, medium, category, image, year, notes, description | 201 - Returns new artwork with ID | 400 - Invalid input; 500 - Database error |
-| `/api/artworks/<artwork_id>` | PUT | JSON with updated artwork fields | 200 - Returns updated artwork | 400 - Invalid input; 404 - Artwork not found; 500 - Database error |
+| `/api/artworks` | POST | JSON with title, medium, category, image, year, dimensions, notes, description | 201 - Returns new artwork with ID | 400 - Invalid input; 500 - Database error |
+| `/api/artworks/<artwork_id>` | PUT | JSON with updated artwork fields, including optional dimensions | 200 - Returns updated artwork | 400 - Invalid input; 404 - Artwork not found; 500 - Database error |
 | `/api/artworks/<artwork_id>` | DELETE | None | 204 - Artwork deleted | 404 - Artwork not found; 500 - Database error |
 
 The backend validates required fields before saving artwork. The title, medium, category, and image cannot be empty. The year is optional, but if provided, it must be a valid four-digit year between 1900 and 2026.
@@ -28,6 +28,7 @@ The project uses SQLite with Flask-SQLAlchemy. The database contains an `artwork
 | category | String(80) | Required artwork category |
 | medium | String(120) | Required artwork medium |
 | year | String(4) | Optional artwork year |
+| dimensions | Text | Optional artwork dimensions, such as inches or centimeters |
 | notes | Text | Additional artwork notes |
 | description | Text | Artwork description |
 

@@ -1,11 +1,27 @@
 
+import hmac
 import json
+import os
 from pathlib import Path
+import secrets
+from functools import wraps
 
-from flask import Flask, jsonify, request, send_from_directory
+from dotenv import load_dotenv
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
 from flask_sqlalchemy import SQLAlchemy
 from pydantic import ValidationError
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.security import check_password_hash
 
 from schemas.artwork_schema import ArtworkDescriptionRequest
 from services.ai_service import (
@@ -14,9 +30,17 @@ from services.ai_service import (
     generate_artwork_description,
 )
 
-app = Flask(__name__)
+project_root = Path(__file__).resolve().parents[1]
+load_dotenv(dotenv_path=project_root / ".env")
+
+app = Flask(__name__, static_folder=None)
+app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///portfolio.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+ARTIST_PASSWORD_HASH = os.getenv("ARTIST_PASSWORD_HASH", "").strip()
 
 db = SQLAlchemy(app)
 
@@ -31,6 +55,7 @@ class Artwork(db.Model):
     category = db.Column(db.String(80), nullable=False)
     medium = db.Column(db.String(120), nullable=False)
     year = db.Column(db.String(4), nullable=True)
+    dimensions = db.Column(db.Text, nullable=False, default="")
     notes = db.Column(db.Text, nullable=False, default="")
     description = db.Column(db.Text, nullable=False, default="")
 
@@ -42,6 +67,7 @@ class Artwork(db.Model):
             "category": self.category,
             "medium": self.medium,
             "year": self.year,
+            "dimensions": self.dimensions,
             "notes": self.notes,
             "description": self.description,
         }
@@ -66,12 +92,80 @@ def init_seed_data():
                 category=artwork["category"],
                 medium=artwork["medium"],
                 year=artwork["year"],
+                dimensions=artwork.get("dimensions", ""),
                 notes=artwork["notes"],
                 description=artwork["description"]
             )
         )
 
     db.session.commit()
+
+
+def migrate_artwork_dimensions():
+    columns = {
+        column["name"] for column in inspect(db.engine).get_columns("artworks")
+    }
+
+    if "dimensions" not in columns:
+        with db.engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE artworks "
+                    "ADD COLUMN dimensions TEXT NOT NULL DEFAULT ''"
+                )
+            )
+
+
+def authentication_is_configured():
+    secret_key = app.config.get("SECRET_KEY")
+    return (
+        isinstance(secret_key, str)
+        and len(secret_key) >= 32
+        and bool(ARTIST_PASSWORD_HASH)
+    )
+
+
+def get_csrf_token():
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+def csrf_token_is_valid():
+    expected_token = session.get("csrf_token")
+    supplied_token = (
+        request.headers.get("X-CSRF-Token")
+        or request.form.get("csrf_token", "")
+    )
+    return (
+        isinstance(expected_token, str)
+        and bool(supplied_token)
+        and hmac.compare_digest(expected_token, supplied_token)
+    )
+
+
+def artist_api_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if (
+            not authentication_is_configured()
+            or not session.get("artist_authenticated")
+        ):
+            return jsonify({"error": "Artist authentication is required"}), 401
+
+        if not csrf_token_is_valid():
+            return jsonify({"error": "A valid CSRF token is required"}), 403
+
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def render_login(error=None, status=200):
+    token = get_csrf_token() if authentication_is_configured() else ""
+    return render_template("login.html", csrf_token=token, error=error), status
 
 
 # Frontend website routes
@@ -87,7 +181,57 @@ def gallery_page():
 
 @app.route("/artist.html")
 def artist_page():
-    return send_from_directory("../frontend", "artist.html"), 200
+    if not authentication_is_configured() or not session.get("artist_authenticated"):
+        return redirect(url_for("login"))
+
+    return render_template("artist.html", csrf_token=get_csrf_token()), 200
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not authentication_is_configured():
+        return render_login(
+            "Artist login is unavailable because authentication is not configured.",
+            503,
+        )
+
+    if request.method == "GET":
+        return render_login()
+
+    if not csrf_token_is_valid():
+        return render_login(
+            "Your login request could not be verified. Please try again.",
+            400,
+        )
+
+    password = request.form.get("password", "")
+    try:
+        password_matches = check_password_hash(ARTIST_PASSWORD_HASH, password)
+    except (TypeError, ValueError):
+        return render_login(
+            "Artist login is unavailable because authentication is not configured.",
+            503,
+        )
+
+    if not password_matches:
+        return render_login("Incorrect password.", 401)
+
+    session.clear()
+    session["artist_authenticated"] = True
+    get_csrf_token()
+    return redirect(url_for("artist_page"))
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    if not session.get("artist_authenticated"):
+        return redirect(url_for("login"))
+
+    if not csrf_token_is_valid():
+        return "A valid CSRF token is required.", 403
+
+    session.clear()
+    return redirect(url_for("index"))
 
 
 @app.route("/style.css")
@@ -107,6 +251,7 @@ def images(filename):
 
 # POST - Generate an artwork description without saving artwork
 @app.route("/api/artworks/generate-description", methods=["POST"])
+@artist_api_required
 def generate_description():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -136,6 +281,7 @@ def get_artworks():
 
 # POST - Add new artwork
 @app.route("/api/artworks", methods=["POST"])
+@artist_api_required
 def create_artwork():
     data = request.get_json(silent=True)
 
@@ -160,10 +306,16 @@ def create_artwork():
         return jsonify({"error": "Image is required"}), 400
 
     year = data.get("year", "")
+    dimensions = data.get("dimensions", "")
     notes = data.get("notes", "")
     description = data.get("description", "")
 
-    if not isinstance(year, str) or not isinstance(notes, str) or not isinstance(description, str):
+    if (
+        not isinstance(year, str)
+        or not isinstance(dimensions, str)
+        or not isinstance(notes, str)
+        or not isinstance(description, str)
+    ):
         return jsonify({"error": "Invalid artwork information"}), 400
 
     if year.strip():
@@ -176,6 +328,7 @@ def create_artwork():
         category=category.strip(),
         image=image.strip(),
         year=year.strip(),
+        dimensions=dimensions.strip(),
         notes=notes.strip(),
         description=description.strip()
     )
@@ -193,6 +346,7 @@ def create_artwork():
 
 # PUT - Update existing artwork
 @app.route("/api/artworks/<int:artwork_id>", methods=["PUT"])
+@artist_api_required
 def update_artwork(artwork_id):
     artwork = db.session.get(Artwork, artwork_id)
 
@@ -211,10 +365,16 @@ def update_artwork(artwork_id):
             return jsonify({"error": field + " is required"}), 400
 
     year = data.get("year", "")
+    dimensions = data.get("dimensions", artwork.dimensions or "")
     notes = data.get("notes", "")
     description = data.get("description", "")
 
-    if not isinstance(year, str) or not isinstance(notes, str) or not isinstance(description, str):
+    if (
+        not isinstance(year, str)
+        or not isinstance(dimensions, str)
+        or not isinstance(notes, str)
+        or not isinstance(description, str)
+    ):
         return jsonify({"error": "Invalid artwork information"}), 400
 
     if year.strip():
@@ -226,6 +386,7 @@ def update_artwork(artwork_id):
     artwork.category = data["category"].strip()
     artwork.image = data["image"].strip()
     artwork.year = year.strip()
+    artwork.dimensions = dimensions.strip()
     artwork.notes = notes.strip()
     artwork.description = description.strip()
 
@@ -240,6 +401,7 @@ def update_artwork(artwork_id):
 
 # DELETE - Remove artwork
 @app.route("/api/artworks/<int:artwork_id>", methods=["DELETE"])
+@artist_api_required
 def delete_artwork(artwork_id):
     artwork = db.session.get(Artwork, artwork_id)
 
@@ -262,6 +424,7 @@ with app.app_context():
     first_run = not database_file.exists()
 
     db.create_all()
+    migrate_artwork_dimensions()
 
     if first_run:
         init_seed_data()

@@ -42,6 +42,7 @@ const imagePreview = document.getElementById("image-preview");
 const titleInput = document.getElementById("artwork-title");
 const mediumInput = document.getElementById("artwork-medium");
 const yearInput = document.getElementById("artwork-year");
+const dimensionsInput = document.getElementById("artwork-dimensions");
 const categoryInput = document.getElementById("artwork-category");
 const notesInput = document.getElementById("artwork-notes");
 const descriptionInput = document.getElementById("artwork-description");
@@ -49,6 +50,8 @@ const descriptionInput = document.getElementById("artwork-description");
 const generateButton = document.getElementById("generate-description");
 const descriptionStatus = document.getElementById("description-status");
 const saveButton = document.getElementById("save-artwork");
+const csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
+const csrfToken = csrfTokenMeta ? csrfTokenMeta.content : "";
 
 let editingArtworkId = null;
 
@@ -71,12 +74,18 @@ function createArtworkCard(artwork) {
     ? `${artwork.medium} | ${artwork.year}`
     : artwork.medium;
 
+  const dimensions = document.createElement("p");
+  dimensions.textContent = artwork.dimensions || "";
+
   const description = document.createElement("p");
   description.textContent = artwork.description || "";
 
   card.appendChild(image);
   card.appendChild(heading);
   card.appendChild(details);
+  if (artwork.dimensions) {
+    card.appendChild(dimensions);
+  }
   card.appendChild(description);
 
   return card;
@@ -172,7 +181,8 @@ if (generateButton) {
         response = await fetch("/api/artworks/generate-description", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken
           },
           body: JSON.stringify({
             title: title,
@@ -243,6 +253,7 @@ if (artworkForm) {
     const title = titleInput.value.trim();
     const medium = mediumInput.value.trim();
     const year = yearInput.value;
+    const dimensions = dimensionsInput.value.trim();
     const category = categoryInput.value;
     const notes = notesInput.value.trim();
     const description = descriptionInput.value.trim();
@@ -288,6 +299,7 @@ if (artworkForm) {
         title: title,
         medium: medium,
         year: year,
+        dimensions: dimensions,
         category: category,
         notes: notes,
         description: description,
@@ -305,7 +317,8 @@ if (artworkForm) {
       fetch(url, {
         method: method,
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
         },
         body: JSON.stringify(artworkData)
       })
@@ -367,6 +380,7 @@ function displayManageArtwork() {
       titleInput.value = artwork.title;
       mediumInput.value = artwork.medium;
       yearInput.value = artwork.year || "";
+      dimensionsInput.value = artwork.dimensions || "";
       categoryInput.value = artwork.category;
       notesInput.value = artwork.notes || "";
       descriptionInput.value = artwork.description || "";
@@ -395,7 +409,10 @@ function displayManageArtwork() {
       }
 
       fetch(`/api/artworks/${artwork.id}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: {
+          "X-CSRF-Token": csrfToken
+        }
       })
         .then(function (response) {
           if (!response.ok) {

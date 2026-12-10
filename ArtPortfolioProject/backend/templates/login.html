@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Artist Login | Art Portfolio</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+
+<body class="login-page">
+  <header class="site-header">
+    <h1>Artist Login</h1>
+    <p>Sign in to manage the portfolio</p>
+
+    <nav class="main-nav">
+      <a href="/">View Gallery</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="login-panel">
+      <h2>Artist Login</h2>
+      <p>Enter the artist password to continue.</p>
+
+      {% if error %}
+      <p class="login-error" role="alert">{{ error }}</p>
+      {% endif %}
+
+      <form class="login-form" action="{{ url_for('login') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <label for="artist-password">Password:</label>
+        <input
+          type="password"
+          id="artist-password"
+          name="password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit">Log In</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Art Portfolio</p>
+  </footer>
+</body>
+
+</html>
