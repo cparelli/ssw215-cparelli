@@ -1,2 +1,5 @@
 Flask
 Flask-SQLAlchemy
+openai
+pydantic>=2,<3
+python-dotenv
