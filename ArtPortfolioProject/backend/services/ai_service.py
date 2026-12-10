@@ -22,6 +22,10 @@ class ArtworkDescriptionError(Exception):
     pass
 
 
+class AIConfigurationError(ArtworkDescriptionError):
+    pass
+
+
 def generate_artwork_description(
     artwork: ArtworkDescriptionRequest,
 ) -> ArtworkDescriptionResponse:
@@ -30,7 +34,7 @@ def generate_artwork_description(
 
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
-        raise ArtworkDescriptionError(
+        raise AIConfigurationError(
             "The OpenAI API key is not configured."
         )
 

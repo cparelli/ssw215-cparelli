@@ -4,7 +4,15 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
+
+from schemas.artwork_schema import ArtworkDescriptionRequest
+from services.ai_service import (
+    AIConfigurationError,
+    ArtworkDescriptionError,
+    generate_artwork_description,
+)
 
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///portfolio.db"
@@ -95,6 +103,28 @@ def javascript():
 @app.route("/images/<path:filename>")
 def images(filename):
     return send_from_directory("../frontend/images", filename), 200
+
+
+# POST - Generate an artwork description without saving artwork
+@app.route("/api/artworks/generate-description", methods=["POST"])
+def generate_description():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+
+    try:
+        artwork_request = ArtworkDescriptionRequest.model_validate(data)
+    except ValidationError:
+        return jsonify({"error": "Invalid artwork description information"}), 400
+
+    try:
+        description = generate_artwork_description(artwork_request)
+    except AIConfigurationError:
+        return jsonify({"error": "AI description generation is not configured"}), 503
+    except ArtworkDescriptionError:
+        return jsonify({"error": "Could not generate an artwork description"}), 502
+
+    return jsonify(description.model_dump()), 200
 
 
 # GET - Retrieve all artwork
